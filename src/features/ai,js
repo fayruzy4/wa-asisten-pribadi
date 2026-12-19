@@ -1,0 +1,54 @@
+// src/features/ai.js
+// Fitur obrolan AI memakai Google Gemini (REST API).
+const { generateContent } = require('../utils/geminiRouter');
+const { getHistory, saveMessage } = require('../utils/supabase');
+
+const MAX_HISTORY = 20; // jumlah pesan terakhir yang dijadikan konteks
+
+function buildSystemPrompt() {
+  const sekarang = new Date().toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    dateStyle: 'full',
+    timeStyle: 'short',
+  });
+
+  return [
+    'Anda adalah asisten pribadi yang sopan, rapi, dan dapat diandalkan.',
+    'Gunakan bahasa Indonesia yang formal dan santun pada setiap jawaban.',
+    'Jawablah dengan jelas, ringkas, dan terstruktur karena pengguna membaca lewat WhatsApp.',
+    'Hindari format Markdown yang rumit. Bila perlu penekanan, gunakan *teks tebal* gaya WhatsApp.',
+    'Jika informasi kurang jelas, ajukan satu pertanyaan klarifikasi singkat.',
+    'Jika tidak yakin akan suatu fakta, sampaikan dengan jujur dan jangan mengarang.',
+    `Waktu saat ini (WIB): ${sekarang}.`,
+  ].join('\n');
+}
+
+async function run({ from, text }) {
+  // Ambil konteks percakapan sebelumnya.
+  const history = await getHistory(from, MAX_HISTORY);
+
+  // Gemini mengharapkan percakapan diawali dari peran "user".
+  while (history.length && history[0].role !== 'user') history.shift();
+
+  const contents = [
+    ...history.map((m) => ({ role: m.role, parts: [{ text: m.content }] })),
+    { role: 'user', parts: [{ text }] },
+  ];
+
+  const reply = await generateContent({
+    systemInstruction: buildSystemPrompt(),
+    contents,
+  });
+
+  // Simpan percakapan. Kalau gagal simpan, balasan tetap dikirim.
+  try {
+    await saveMessage(from, 'user', text);
+    await saveMessage(from, 'model', reply);
+  } catch (err) {
+    console.error('[ai] Gagal menyimpan riwayat:', err);
+  }
+
+  return reply;
+}
+
+module.exports = { run };
