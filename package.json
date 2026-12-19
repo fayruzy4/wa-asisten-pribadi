@@ -1,0 +1,12 @@
+{
+  "name": "wa-asisten-pribadi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bot WhatsApp Cloud API asisten pribadi (Gemini + Supabase) di Vercel",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  }
+}
